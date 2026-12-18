@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lector QR - MiniStock</title>
+  <style>
+    :root {
+      --bg-main: #0d1322;
+      --bg-panel: #182032;
+      --bg-card: #222d46;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: rgba(255, 255, 255, 0.12);
+      --accent: #3b82f6;
+      --success: #16a34a;
+      --danger: #ef4444;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg-main);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 1rem;
+    }
+
+    .app {
+      width: min(560px, 100%);
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    header {
+      text-align: center;
+    }
+
+    header h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+
+    header p {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 0.25rem;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+      background: var(--bg-main);
+      padding: 0.3rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      height: 40px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .panel {
+      display: none;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .panel.active {
+      display: flex;
+    }
+
+    #reader {
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #000;
+      border: 1px solid var(--border);
+      min-height: 220px;
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 2rem 1rem;
+      text-align: center;
+      background: var(--bg-main);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.08);
+    }
+
+    .dropzone p {
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .dropzone span {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 0.35rem;
+    }
+
+    .preview-img {
+      max-width: 180px;
+      max-height: 180px;
+      margin: 0.75rem auto 0;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      display: none;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 0.6rem;
+    }
+
+    .btn {
+      flex: 1;
+      height: 44px;
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+
+    .btn:hover { opacity: 0.92; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-start { background: var(--success); }
+    .btn-stop { background: var(--danger); }
+    .btn-copy { background: var(--accent); }
+
+    .result-box {
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    .result-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .result-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #4ade80;
+      word-break: break-all;
+      background: var(--bg-panel);
+      padding: 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+    }
+
+    .status {
+      font-size: 0.85rem;
+      color: var(--muted);
+      min-height: 1.2em;
+    }
+
+    .status.ok { color: #4ade80; }
+    .status.err { color: #f87171; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>Lector de Código QR</h1>
+      <p>Escanea con cámara o selecciona la imagen PNG del QR generado</p>
+    </header>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" id="tabFile">Seleccionar Imagen</button>
+      <button type="button" class="tab-btn" id="tabCam">Escanear con Cámara</button>
+    </div>
+
+    <!-- Panel Archivo -->
+    <section class="panel active" id="panelFile">
+      <div class="dropzone" id="dropzone">
+        <p>Haz clic o arrastra una imagen QR aquí</p>
+        <span>Compatible con los PNG descargados desde Admin System MiniStock</span>
+        <img id="previewImg" class="preview-img" alt="Vista previa QR">
+      </div>
+      <input type="file" id="qrFileInput" accept="image/*" hidden>
+    </section>
+
+    <!-- Panel Cámara -->
+    <section class="panel" id="panelCam">
+      <div id="reader"></div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-start" id="btnStartCam">Iniciar Cámara</button>
+        <button type="button" class="btn btn-stop" id="btnStopCam" disabled>Detener</button>
+      </div>
+    </section>
+
+    <!-- Resultado -->
+    <section class="result-box">
+      <span class="result-label">Resultante del QR</span>
+      <div class="result-value" id="qrResult">Esperando lectura...</div>
+      <p class="status" id="statusMsg"></p>
+      <button type="button" class="btn btn-copy" id="btnCopy" disabled>Copiar Resultante</button>
+    </section>
+  </main>
+
+  <!-- Usa tu librería local -->
+  <script src="asset/js/html5-qrcode.min.js"></script>
+  <script>
+    const tabFile = document.getElementById("tabFile");
+    const tabCam = document.getElementById("tabCam");
+    const panelFile = document.getElementById("panelFile");
+    const panelCam = document.getElementById("panelCam");
+
+    const dropzone = document.getElementById("dropzone");
+    const qrFileInput = document.getElementById("qrFileInput");
+    const previewImg = document.getElementById("previewImg");
+
+    const btnStartCam = document.getElementById("btnStartCam");
+    const btnStopCam = document.getElementById("btnStopCam");
+    const btnCopy = document.getElementById("btnCopy");
+
+    const qrResult = document.getElementById("qrResult");
+    const statusMsg = document.getElementById("statusMsg");
+
+    const html5QrCode = new Html5Qrcode("reader");
+    let camaraActiva = false;
+    let ultimoResultado = "";
+
+    function setStatus(texto, tipo = "") {
+      statusMsg.textContent = texto;
+      statusMsg.className = `status ${tipo}`.trim();
+    }
+
+    function mostrarResultado(decodedText) {
+      ultimoResultado = decodedText;
+      qrResult.textContent = decodedText;
+      btnCopy.disabled = false;
+      setStatus("QR leído correctamente.", "ok");
+    }
+
+    async function detenerCamara() {
+      if (!camaraActiva) return;
+      try {
+        await html5QrCode.stop();
+        camaraActiva = false;
+        btnStartCam.disabled = false;
+        btnStopCam.disabled = true;
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // Cambio de pestañas
+    tabFile.addEventListener("click", async () => {
+      await detenerCamara();
+      tabFile.classList.add("active");
+      tabCam.classList.remove("active");
+      panelFile.classList.add("active");
+      panelCam.classList.remove("active");
+      setStatus("");
+    });
+
+    tabCam.addEventListener("click", () => {
+      tabCam.classList.add("active");
+      tabFile.classList.remove("active");
+      panelCam.classList.add("active");
+      panelFile.classList.remove("active");
+      setStatus("");
+    });
+
+    // Lectura desde archivo
+    async function procesarArchivo(file) {
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        previewImg.src = e.target.result;
+        previewImg.style.display = "block";
+      };
+      reader.readAsDataURL(file);
+
+      setStatus("Analizando imagen...");
+      try {
+        const decodedText = await html5QrCode.scanFile(file, false);
+        mostrarResultado(decodedText);
+      } catch (err) {
+        qrResult.textContent = "Sin resultado";
+        btnCopy.disabled = true;
+        setStatus("No se pudo detectar un código QR válido en la imagen.", "err");
+      }
+    }
+
+    dropzone.addEventListener("click", () => qrFileInput.click());
+    qrFileInput.addEventListener("change", (e) => procesarArchivo(e.target.files[0]));
+
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+
+    dropzone.addEventListener("dragleave", () => {
+      dropzone.classList.remove("dragover");
+    });
+
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      procesarArchivo(e.dataTransfer.files[0]);
+    });
+
+    // Lectura desde cámara
+    btnStartCam.addEventListener("click", async () => {
+      setStatus("Iniciando cámara...");
+      try {
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 240, height: 240 } },
+          (decodedText) => {
+            mostrarResultado(decodedText);
+            detenerCamara();
+          },
+          () => {} // ignora frames sin QR
+        );
+        camaraActiva = true;
+        btnStartCam.disabled = true;
+        btnStopCam.disabled = false;
+        setStatus("Apunta la cámara al código QR...");
+      } catch (err) {
+        setStatus("No se pudo acceder a la cámara (requiere HTTPS o localhost).", "err");
+      }
+    });
+
+    btnStopCam.addEventListener("click", async () => {
+      await detenerCamara();
+      setStatus("Cámara detenida.");
+    });
+
+    // Copiar resultante
+    btnCopy.addEventListener("click", async () => {
+      if (!ultimoResultado) return;
+      try {
+        await navigator.clipboard.writeText(ultimoResultado);
+        setStatus("Copiado al portapapeles.", "ok");
+      } catch {
+        setStatus("No se pudo copiar automáticamente.", "err");
+      }
+    });
+  </script>
+</body>
+</html>
